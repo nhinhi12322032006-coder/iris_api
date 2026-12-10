@@ -12,7 +12,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from auth import (KEYCLOAK_ISSUER, decode_access_token, public_auth_config)
+from auth import (SSO_ISSUER, decode_access_token, public_auth_config)
 from database import Base, engine, get_db
 from models import (
     User,
@@ -74,7 +74,7 @@ def get_claims(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
 def get_current_user(claims: dict = Depends(get_claims), db: Session = Depends(get_db)):
     def lookup():
         return db.query(ExternalIdentity).filter_by(
-            Issuer=KEYCLOAK_ISSUER, Subject=claims["sub"]
+            Issuer=SSO_ISSUER, Subject=claims["sub"]
         ).first()
 
     identity = lookup()
@@ -84,14 +84,14 @@ def get_current_user(claims: dict = Depends(get_claims), db: Session = Depends(g
             raise HTTPException(500, "Liên kết tài khoản không còn hợp lệ.")
         return user
 
-    digest = hashlib.sha256((KEYCLOAK_ISSUER + "\0" + claims["sub"]).encode()).hexdigest()[:40]
-    # Các trường tương thích bảng Users cũ. Không phải email đăng nhập Keycloak.
+    digest = hashlib.sha256((SSO_ISSUER + "\0" + claims["sub"]).encode()).hexdigest()[:40]
+    # Các trường tương thích bảng Users cũ. Không phải email đăng nhập SSO.
     user = User(Username="sso_" + digest, Email=digest + "@identity.invalid",
                 Password="!sso:" + secrets.token_hex(32), Role="user")
     db.add(user)
     try:
         db.flush()
-        db.add(ExternalIdentity(Issuer=KEYCLOAK_ISSUER, Subject=claims["sub"], User_ID=user.User_ID))
+        db.add(ExternalIdentity(Issuer=SSO_ISSUER, Subject=claims["sub"], User_ID=user.User_ID))
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -108,12 +108,12 @@ def auth_me(claims: dict = Depends(get_claims), user: User = Depends(get_current
             "email": claims.get("email"), "role": user.Role}
 
 
-# Mật khẩu mới, đăng ký và đăng nhập do Identity Hub quản lý.
+# Mật khẩu mới, đăng ký và đăng nhập do Identity SSO quản lý.
 @router.post("/login")
 @router.post("/register")
 @router.post("/account/change-password")
 def old_auth_endpoint():
-    raise HTTPException(410, "Hãy dùng đăng nhập hoặc quản lý tài khoản qua Identity Hub.")
+    raise HTTPException(410, "Hãy dùng đăng nhập hoặc quản lý tài khoản qua Identity SSO.")
 
 
 # --- LỊCH SỬ: LƯU KẾT QUẢ VÀ TÊN MÔ HÌNH ---
@@ -147,7 +147,7 @@ def history(
 
     database_timezone = (
         timezone.utc
-        if db.get_bind().dialect.name == "postgresql"
+        if db.get_bind().dialect.name in {"postgresql", "sqlite"}
         else datetime.now().astimezone().tzinfo
     )
     for item, record in zip(result, records):

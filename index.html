@@ -10,11 +10,11 @@
             }
         </style>
 
-        <script src="/static/js/api.js?v=identity-hub-1"></script>
+        <script src="/static/js/api.js?v=identity-sso-local-1"></script>
         <script>
             document.documentElement.classList.add('studio-pending');
 
-            // auth.js sẽ khôi phục phiên Keycloak trước khi hiện giao diện.
+            // auth.js sẽ khôi phục phiên SSO trước khi hiện giao diện.
         </script>
         <!-- Nhúng thư viện Chart.js để vẽ biểu đồ ở trang 2 -->
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -115,8 +115,11 @@
                 </button>
 
                 <div id="account-menu" class="account-menu" hidden>
+                    <button id="change-account-name-btn" class="change-password-btn" type="button">
+                        Đổi tên tài khoản
+                    </button>
                     <button id="change-password-btn" class="change-password-btn" type="button">
-                        Quản lý tài khoản / đổi mật khẩu
+                        Đổi mật khẩu
                     </button>
                     <button id="logout-btn" class="logout-btn" type="button">
                         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
@@ -1930,12 +1933,12 @@
 
         <!-- SCRIPT XỬ LÝ -->
         <script src="static/js/species.js?v=audit-fix-1"></script>
-        <script src="static/js/auth.js?v=identity-hub-2"></script>
-        <script src="static/js/app.js?v=identity-hub-1"></script>
+        <script src="static/js/auth.js?v=account-name-1"></script>
+        <script src="static/js/app.js?v=identity-sso-local-1"></script>
         <script src="static/js/comparison.js?v=svm-kernels-20261104"></script>
         <script src="static/js/evaluation.js?v=svm-kernels-20261104"></script>
-        <script src="static/js/batch.js?v=identity-hub-1"></script>
-        <script src="static/js/explore.js?v=identity-hub-1"></script>
+        <script src="static/js/batch.js?v=identity-sso-local-1"></script>
+        <script src="static/js/explore.js?v=identity-sso-local-1"></script>
         <script src="static/js/navbar.js?v=svm-kernels-20261104"></script>
     </body>
 </html>

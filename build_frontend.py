@@ -50,7 +50,7 @@ def api_origin(value: str) -> str:
 
 
 def build() -> None:
-    configured = os.getenv("IRIS_API_BASE_URL", "")
+    configured = os.getenv("IRIS_API_BASE_URL", "http://localhost:8000")
     if not configured:
         raise ValueError(
             "Hãy đặt IRIS_API_BASE_URL bằng URL Web Service API trên Render."
@@ -58,12 +58,11 @@ def build() -> None:
     origin = api_origin(configured)
     required = [
         BASE_DIR / "index.html",
-        BASE_DIR / "static/login.html",
         BASE_DIR / "static/js/api.js",
     ]
     if not all(path.is_file() for path in required):
         raise FileNotFoundError(
-            "Thiếu index.html, static/login.html hoặc static/js/api.js."
+            "Thiếu index.html hoặc static/js/api.js."
         )
     if OUTPUT_DIR.is_symlink():
         raise ValueError("Thư mục dist không được là symlink.")

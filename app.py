@@ -97,6 +97,8 @@ target_names = model_bundle["target_names"]
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    from seed_demo import seed_demo
+    seed_demo()
     print("Iris Studio API started")
     yield
     print("Iris Studio API stopped")
@@ -240,7 +242,6 @@ def predict(
             [data.sepal_length, data.sepal_width, data.petal_length, data.petal_width]
         ]
         result = run_prediction(data.model_name, features)
-        # Lưu kết quả vào SQL Server
         save_prediction(db, current_user, data, result)
         return result
     except HTTPException:
@@ -251,7 +252,7 @@ def predict(
 
 # --- TRANG DỰ ĐOÁN VÀ CÂU CHUYỆN: SO SÁNH MÔ HÌNH ---
 @app.post("/predict/all")
-def predict_all(data: IrisInput):
+def predict_all(data: IrisInput, current_user: User = Depends(get_current_user)):
     features = [
         [data.sepal_length, data.sepal_width, data.petal_length, data.petal_width]
     ]

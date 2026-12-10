@@ -1,4 +1,4 @@
-"""Xác minh access token Keycloak cho Iris Studio."""
+"""Xác minh access token từ Identity SSO cho Iris Studio."""
 import json
 import os
 import time
@@ -9,21 +9,18 @@ from urllib.request import urlopen
 from fastapi import HTTPException
 from jose import JWTError, jwt
 
-KEYCLOAK_ISSUER = os.getenv(
-    "KEYCLOAK_ISSUER", "https://identity-hub-idp.onrender.com/realms/identity-hub"
-).rstrip("/")
-KEYCLOAK_AUDIENCE = os.getenv("KEYCLOAK_AUDIENCE", "iris-api")
-KEYCLOAK_WEB_CLIENT_ID = os.getenv("KEYCLOAK_WEB_CLIENT_ID", "iris-studio-web")
-_parts = urlsplit(KEYCLOAK_ISSUER)
-_base, _separator, _realm = KEYCLOAK_ISSUER.rpartition("/realms/")
-if (not _separator or not _realm or "/" in _realm or not _parts.hostname
-        or _parts.username or _parts.password or _parts.query or _parts.fragment
+SSO_ISSUER = os.getenv("SSO_ISSUER", "http://localhost:9000").rstrip("/")
+SSO_AUDIENCE = "iris-api"
+SSO_WEB_CLIENT_ID = "iris-studio-web"
+_parts = urlsplit(SSO_ISSUER)
+if (not _parts.hostname or _parts.username or _parts.password or _parts.query or _parts.fragment
         or not (_parts.scheme == "https" or
                 (_parts.scheme == "http" and _parts.hostname in {"localhost", "127.0.0.1"}))):
-    raise RuntimeError("KEYCLOAK_ISSUER phải là URL HTTPS đầy đủ của realm Keycloak.")
+    raise RuntimeError("SSO_ISSUER phải là URL HTTPS hoặc địa chỉ HTTP nội bộ.")
+
 
 def public_auth_config():
-    return {"url": _base, "realm": _realm, "clientId": KEYCLOAK_WEB_CLIENT_ID}
+    return {"issuer": SSO_ISSUER, "client_id": SSO_WEB_CLIENT_ID}
 
 
 _jwks_lock = Lock()
@@ -34,7 +31,7 @@ _last_fetch = 0.0
 
 def _fetch_jwks():
     # URL chỉ lấy từ cấu hình tin cậy; không dùng jku/x5u từ token.
-    with urlopen(KEYCLOAK_ISSUER + "/protocol/openid-connect/certs", timeout=15) as response:
+    with urlopen(SSO_ISSUER + "/keys", timeout=3) as response:
         data = json.loads(response.read(1024 * 1024))
     return [k for k in data["keys"] if k.get("kty") == "RSA"
             and k.get("use", "sig") == "sig" and k.get("alg", "RS256") == "RS256"]
@@ -49,8 +46,10 @@ def _signing_key(kid):
             _last_fetch = now
             try:
                 _jwks = _fetch_jwks()
-            except Exception as exc:
-                raise HTTPException(503, "Chưa thể kết nối Identity Hub. Hãy thử lại.") from exc
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                if key is not None:
+                    return key
+                raise HTTPException(503, "Chưa thể kết nối Identity SSO. Hãy thử lại.") from exc
             _jwks_expiry = now + 300
             key = next((k for k in _jwks if k.get("kid") == kid), None)
         return key
@@ -72,14 +71,14 @@ def decode_access_token(token):
         if key is None:
             raise invalid_token()
         claims = jwt.decode(
-            token, key, algorithms=["RS256"], audience=KEYCLOAK_AUDIENCE,
-            issuer=KEYCLOAK_ISSUER,
+            token, key, algorithms=["RS256"], audience=SSO_AUDIENCE,
+            issuer=SSO_ISSUER,
             options={"require_exp": True, "require_sub": True,
                      "require_iss": True, "require_aud": True},
         )
         if (claims.get("typ") != "Bearer" or not claims.get("sub")
                 or len(claims["sub"]) > 255
-                or claims.get("azp") != KEYCLOAK_WEB_CLIENT_ID):
+                or claims.get("azp") != SSO_WEB_CLIENT_ID):
             raise invalid_token()
         return claims
     except (JWTError, ValueError, TypeError, KeyError) as exc:

@@ -1,37 +1,31 @@
+"""Cấu hình cơ sở dữ liệu Iris cho Neon PostgreSQL và chạy thử cục bộ."""
+
 import os
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-# --- KẾT NỐI SQL SERVER / POSTGRESQL ---
-SERVER = r"localhost\MSSQLSERVER02"
-DATABASE = "IrisAI_DB"
 
-LOCAL_DATABASE_URL = (
-    "mssql+pyodbc://"
-    f"{SERVER}/{DATABASE}"
-    "?driver=ODBC+Driver+18+for+SQL+Server"
-    "&trusted_connection=yes"
-    "&TrustServerCertificate=yes"
+database_url = make_url(
+    os.environ.get("DATABASE_URL")
+    or os.environ.get("IRIS_TEST_DATABASE_URL")
+    or "sqlite:///./iris-test.sqlite3"
 )
 
-DATABASE_URL = os.getenv("DATABASE_URL") or LOCAL_DATABASE_URL
+backend = database_url.get_backend_name()
+if backend in {"postgres", "postgresql"}:
+    database_url = database_url.set(drivername="postgresql+psycopg")
+    if "sslmode" not in database_url.query:
+        database_url = database_url.update_query_dict({"sslmode": "require"})
+elif backend != "sqlite":
+    raise ValueError("Cơ sở dữ liệu Iris phải dùng PostgreSQL hoặc SQLite.")
 
-# Trên Render dùng PostgreSQL; trên máy cá nhân dùng SQL Server.
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
-elif DATABASE_URL.startswith("postgresql://"):
-    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
-
-# --- ENGINE VÀ SESSION ---
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
-
+engine = create_engine(database_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
 Base = declarative_base()
 
 
-# --- SESSION CHO MỖI YÊU CẦU API ---
 def get_db():
     db = SessionLocal()
     try:
