@@ -51,22 +51,26 @@ body {
     gap: 12px;
 }
 
+.nova-logo-mark {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    border: 1px solid #f2e7ff9c;
+    color: #321862;
+    background: linear-gradient(150deg, #fff 5%, #cea9ff);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-weight: 800;
+    line-height: 1;
+    user-select: none;
+}
+
 .nav-logo-box {
     width: 40px;
     height: 40px;
-    background: linear-gradient(135deg, #8b5cf6, #6c5ce7);
+    flex: 0 0 40px;
     border-radius: 12px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    color: white;
-    box-shadow: 0 4px 10px rgba(108, 92, 231, 0.3);
-}
-
-.nav-logo-box svg {
-    width: 22px;
-    height: 22px;
-    fill: currentColor;
+    box-shadow: 0 4px 10px #38215b24;
+    font-size: 24px;
 }
 
 .nav-brand-text {
@@ -4332,15 +4336,10 @@ body.is-authenticated > .auth-overlay {
 }
 
 .account-avatar {
-    display: grid;
-    place-items: center;
     flex: 0 0 32px;
     height: 32px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #8a6bf0, #6651d8);
-    color: white;
-    font-size: 23px;
-    line-height: 1;
+    border-radius: 10px;
+    font-size: 19px;
 }
 
 .account-meta {
