@@ -4,24 +4,20 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Iris Studio - Hệ thống khoa học dữ liệu</title>
-        <style>
-            html.studio-pending body {
-                visibility: hidden;
-            }
-        </style>
-
+        <link rel="icon" type="image/svg+xml" href="/static/icon.svg?v=nova-icon-1" />
         <script src="/static/js/api.js?v=identity-sso-local-1"></script>
-        <script>
-            document.documentElement.classList.add('studio-pending');
-
-            // auth.js sẽ khôi phục phiên SSO trước khi hiện giao diện.
-        </script>
         <!-- Nhúng thư viện Chart.js để vẽ biểu đồ ở trang 2 -->
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
         <script src="static/js/theme.js?v=svm-kernels-20261104"></script>
-        <link rel="stylesheet" href="static/css/style.css?v=iris-theme-account-1" />
+        <link rel="stylesheet" href="static/css/style.css?v=iris-nova-wait-1" />
     </head>
     <body>
+        <section id="iris-sign-in" class="iris-sign-in" aria-labelledby="iris-sign-in-title">
+            <img src="/static/icon.svg?v=nova-icon-1" width="42" height="42" alt="" />
+            <h1 id="iris-sign-in-title">Iris Studio</h1>
+            <p id="iris-sign-in-message" role="status">Đang kết nối với Nova Studio…</p>
+            <button id="iris-sign-in-retry" type="button" hidden>Thử lại</button>
+        </section>
         <!-- THANH NAVBAR -->
         <nav class="navbar">
             <div class="nav-brand-group">
@@ -1931,7 +1927,7 @@
 
         <!-- SCRIPT XỬ LÝ -->
         <script src="static/js/species.js?v=audit-fix-1"></script>
-        <script src="static/js/auth.js?v=account-name-1"></script>
+        <script src="static/js/auth.js?v=iris-nova-wait-1"></script>
         <script src="static/js/app.js?v=identity-sso-local-1"></script>
         <script src="static/js/comparison.js?v=svm-kernels-20261104"></script>
         <script src="static/js/evaluation.js?v=svm-kernels-20261104"></script>

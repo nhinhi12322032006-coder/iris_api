@@ -6,30 +6,46 @@
     let accessToken;
     let expiresAt = 0;
 
+    const panel = document.getElementById('iris-sign-in');
+    const status = document.getElementById('iris-sign-in-message');
+    const retry = document.getElementById('iris-sign-in-retry');
+    retry.onclick = () => location.replace(root);
+
     function showError(error) {
-        document.documentElement.classList.remove('studio-pending');
-        const panel = document.createElement('div');
-        panel.className = 'sso-error';
-        const status = document.createElement('p');
-        status.setAttribute('role', 'alert');
-        status.textContent = error.message || 'Chưa kết nối được Identity SSO.';
-        const retry = document.createElement('button');
-        retry.type = 'button';
-        retry.textContent = 'Thử lại';
-        retry.onclick = () => location.replace(root);
-        panel.append(status, retry);
-        document.body.replaceChildren(panel);
+        document.body.classList.remove('is-authenticated');
+        status.textContent = error.message || 'Chưa kết nối được Nova Studio.';
+        panel.hidden = false;
+        retry.hidden = false;
     }
 
-    async function json(url, options = {}) {
-        let response;
-        try {
-            response = await fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
-        } catch {
-            throw new Error('Chưa kết nối được dịch vụ đăng nhập hoặc API Iris. Kiểm tra hai cửa sổ PowerShell.');
+    async function json(url, service, options = {}) {
+        // Các yêu cầu đọc có thể thử lại khi Render đang khởi động dịch vụ.
+        // Nova chỉ cho sử dụng mã đăng nhập một lần, nên gửi POST đúng một lần.
+        const readOnly = !options.method;
+        const deadline = performance.now() + (readOnly ? 90_000 : 40_000);
+        while (performance.now() < deadline) {
+            let response;
+            try {
+                const remaining = Math.ceil(deadline - performance.now());
+                response = await fetch(url, {
+                    ...options, cache: 'no-store',
+                    signal: AbortSignal.timeout(readOnly ? Math.min(20_000, remaining) : remaining),
+                });
+                if (response.ok && response.headers.get('Content-Type')?.includes('application/json')) {
+                    return await response.json();
+                }
+            } catch {
+                // Lỗi mạng và quá thời gian được xử lý theo loại yêu cầu bên dưới.
+            }
+            if (response && !response.ok && ![408, 502, 503, 504].includes(response.status)) {
+                throw new Error('Yêu cầu đăng nhập không thành công. Hãy thử lại.');
+            }
+            if (!readOnly) break;
+            status.textContent = `Đang chờ ${service} phản hồi…`;
+            const wait = Math.min(1_500, Math.max(0, deadline - performance.now()));
+            await new Promise(resolve => setTimeout(resolve, wait));
         }
-        if (!response.ok) throw new Error('Yêu cầu đăng nhập không thành công. Hãy thử lại.');
-        return response.json();
+        throw new Error(`${service} chưa phản hồi. Bấm Thử lại để kết nối lại.`);
     }
 
     function base64url(bytes) {
@@ -55,31 +71,38 @@
     window.irisAuthReady = (async () => {
         const query = new URLSearchParams(location.search);
         const code = query.get('code');
-        if (code) history.replaceState(null, '', root);
-        config = await json(irisApiUrl('/auth/config'));
+        let transaction;
+        if (code) {
+            history.replaceState(null, '', root);
+            transaction = JSON.parse(sessionStorage.getItem(transactionKey) || 'null');
+            sessionStorage.removeItem(transactionKey);
+            if (!transaction || query.get('state') !== transaction.state) {
+                throw new Error('Yêu cầu đăng nhập đã hết hiệu lực. Hãy thử lại.');
+            }
+        }
+        config = await json(irisApiUrl('/auth/config'), 'API Iris');
         if (!code) {
+            status.textContent = 'Đang kết nối với Nova Studio…';
+            await json(config.issuer + '/health', 'Nova Studio');
             await begin();
             return new Promise(() => {}); // Trình duyệt đang chuyển sang SSO.
         }
-        const transaction = JSON.parse(sessionStorage.getItem(transactionKey) || 'null');
-        sessionStorage.removeItem(transactionKey);
-        if (!transaction || query.get('state') !== transaction.state)
-            throw new Error('Yêu cầu đăng nhập đã hết hiệu lực. Hãy thử lại.');
-        const token = await json(config.issuer + '/token', {
+        status.textContent = 'Đang xác nhận đăng nhập với Nova Studio…';
+        const token = await json(config.issuer + '/token', 'Nova Studio', {
             method: 'POST',
             body: new URLSearchParams({
                 grant_type: 'authorization_code', client_id: config.client_id, redirect_uri: root,
                 code, code_verifier: transaction.verifier,
             }),
         });
-        const account = await json(irisApiUrl('/auth/me'), {
+        const account = await json(irisApiUrl('/auth/me'), 'API Iris', {
             headers: { Authorization: 'Bearer ' + token.access_token },
         });
         accessToken = token.access_token;
         expiresAt = Date.now() + token.expires_in * 1000;
         document.getElementById('account-name').textContent = account.username;
         document.body.classList.add('is-authenticated');
-        document.documentElement.classList.remove('studio-pending');
+        panel.hidden = true;
         return account;
     })();
     window.irisAuthReady.catch(showError);
